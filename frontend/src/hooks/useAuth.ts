@@ -8,7 +8,10 @@ export function useAuth() {
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')
-    if (!token) { setIsLoading(false); return }
+    if (!token) {
+      setIsLoading(false)
+      return
+    }
     authApi.me()
       .then(({ data }) => setUser(data))
       .catch(() => localStorage.clear())

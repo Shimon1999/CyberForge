@@ -17,8 +17,9 @@ export function RegisterPage() {
       await authApi.register(email, password)
       await login(email, password)
       navigate('/dashboard')
-    } catch (err: any) {
-      setError(err.response?.data?.detail ?? 'Registration failed')
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      setError(detail ?? 'Registration failed')
     }
   }
 
