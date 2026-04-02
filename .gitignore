@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .superpowers/
 .venv/
+.DS_Store
+node_modules/
+frontend/dist/
+*.egg-info/
+dist/
+build/
