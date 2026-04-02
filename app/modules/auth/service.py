@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from passlib.context import CryptContext
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -56,7 +57,11 @@ class AuthService:
 
         user = User(email=req.email, hashed_password=_hash_password(req.password))
         self.db.add(user)
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError:
+            await self.db.rollback()
+            raise ConflictError("Email already registered")
         await self.db.refresh(user)
         return UserResponse.model_validate(user)
 
@@ -103,7 +108,10 @@ class AuthService:
         payload = _decode_token(token, settings.jwt_secret_key)
         if payload.get("type") != "access":
             raise UnauthorizedError("Invalid token type")
-        user = await self.db.get(User, uuid.UUID(payload["sub"]))
+        user_id = payload.get("sub")
+        if not user_id:
+            raise UnauthorizedError("Invalid token")
+        user = await self.db.get(User, uuid.UUID(user_id))
         if not user:
             raise UnauthorizedError("User not found")
         return user
@@ -119,7 +127,11 @@ class AuthService:
 
         member = OrganizationMember(user_id=owner.id, org_id=org.id, role="owner")
         self.db.add(member)
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError:
+            await self.db.rollback()
+            raise ConflictError("Slug already taken")
         await self.db.refresh(org)
         return OrgResponse.model_validate(org)
 
