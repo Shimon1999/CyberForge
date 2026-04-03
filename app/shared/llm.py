@@ -10,6 +10,8 @@ class LLMProvider(ABC):
 
 class ClaudeProvider(LLMProvider):
     def __init__(self) -> None:
+        if not settings.anthropic_api_key:
+            raise ValueError("ANTHROPIC_API_KEY is not set")
         self._client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
     async def complete(self, prompt: str, *, system: str = "") -> str:
@@ -19,6 +21,8 @@ class ClaudeProvider(LLMProvider):
             system=system,
             messages=[{"role": "user", "content": prompt}],
         )
+        if not msg.content:
+            raise RuntimeError("LLM returned empty response")
         return msg.content[0].text
 
 
