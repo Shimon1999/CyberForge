@@ -13,17 +13,17 @@ export function useAuth() {
       return
     }
     authApi.me()
-      .then(({ data }) => setUser(data))
+      .then(user => setUser(user))
       .catch(() => localStorage.clear())
       .finally(() => setIsLoading(false))
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
-    const { data } = await authApi.login(email, password)
-    localStorage.setItem('access_token', data.access_token)
-    localStorage.setItem('refresh_token', data.refresh_token)
+    const tokens = await authApi.login(email, password)
+    localStorage.setItem('access_token', tokens.access_token)
+    localStorage.setItem('refresh_token', tokens.refresh_token)
     const me = await authApi.me()
-    setUser(me.data)
+    setUser(me)
   }, [])
 
   const logout = useCallback(() => {
