@@ -67,7 +67,7 @@ Modules communicate through their public service class interface only. No cross-
 | Queue / Cache | Redis 7 |
 | Container Orchestration | Docker SDK for Python · Traefik v3 |
 | LLM | Anthropic Claude API — abstracted via `app/shared/llm.py` `LLMProvider` |
-| Auth | JWT (python-jose) · bcrypt (passlib) |
+| Auth | JWT (PyJWT 2.8.0) · bcrypt (passlib, bcrypt==4.3.0) |
 | Testing | Pytest · pytest-asyncio · httpx (async test client) |
 
 ## Coding Conventions
@@ -145,6 +145,30 @@ pytest tests/modules/agent/ -v
 pytest tests/e2e/ -v --timeout=120
 ```
 
+## Generator Module (Phase 2)
+
+See [docs/superpowers/specs/2026-04-03-phase2-generator-design.md](docs/superpowers/specs/2026-04-03-phase2-generator-design.md) for the full spec.
+
+### Template Injection Pattern
+Templates use `# CF_INJECT: <vuln_id>` markers. `VulnInjector` replaces the marker line with the content of `templates/<app_type>/vulns/<vuln_id>.py`. Never use patch files or git tooling.
+
+```python
+# Example marker in base template
+@router.get("/accounts/{account_id}")
+async def get_account(...):
+    # CF_INJECT: bola    ← this line is replaced by vulns/bola.py content
+    ...
+```
+
+### LLM Customization Contract
+`DomainCustomizer` sends all template files to the LLM and receives back a `{ "filename": "content" }` JSON map. The LLM renames entities, fields, and narrative strings only — it must NOT touch `CF_INJECT` markers, import statements, or function signatures.
+
+### Generation is Async (Background Task)
+`POST /environments` returns 202 immediately (status=GENERATING). Frontend polls `GET /environments/{id}`. `BackgroundTasks` used in Phase 2; Redis/Celery workers added in Phase 3.
+
+### Line Number Tracking
+`VulnInjector` returns `list[InjectionResult(vuln_type, file_path, line_number)]` after injecting. `ManifestWriter` uses these to write exact line numbers to `vulnerability_manifest`.
+
 ## Key Design Decisions
 
 1. **Modular Monolith over Microservices** — module boundaries are clean for future extraction, but we ship faster with a single deploy unit
@@ -152,3 +176,4 @@ pytest tests/e2e/ -v --timeout=120
 3. **Scripted playbooks + LLM payload adaptation** for agent — more reliable than fully autonomous LLM agent for MVP demos
 4. **Ground truth isolation enforced at network AND code level** — agent-net prevents cheating, code convention prevents accidental manifest reads
 5. **Traefik for dynamic routing** — each environment gets its own subdomain without nginx config reloads
+6. **Structured LLM output (JSON map)** — LLM returns `{ filename: content }`, not free-form text. Reliable parsing, easy to test with mocks.

@@ -72,9 +72,13 @@ app/
 │   │   └── schemas.py       # Pydantic request/response models
 │   │
 │   ├── generator/
-│   │   ├── service.py       # GeneratorService: template selection, LLM call, manifest write
-│   │   ├── router.py        # POST /environments (triggers generation)
-│   │   ├── templates.py     # Template loader and patch applier
+│   │   ├── service.py           # GeneratorService: orchestrates pipeline
+│   │   ├── template_loader.py   # reads base skeleton + vuln snippets from templates/
+│   │   ├── domain_customizer.py # LLM call — renames entities/fields/copy, returns JSON map
+│   │   ├── vuln_injector.py     # finds # CF_INJECT: <vuln> markers, inserts snippets
+│   │   ├── manifest_writer.py   # writes vulnerability_manifest rows after injection
+│   │   ├── bundle_builder.py    # zips source + generates Postman collection
+│   │   ├── router.py            # POST /environments, GET /environments, GET /environments/{id}
 │   │   └── schemas.py
 │   │
 │   ├── orchestrator/
