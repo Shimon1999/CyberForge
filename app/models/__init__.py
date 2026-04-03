@@ -1,4 +1,12 @@
+from app.models.environment import Environment, VulnerabilityManifest
 from app.models.organization import APIToken, Organization, OrganizationMember
 from app.models.user import User
 
-__all__ = ["User", "Organization", "OrganizationMember", "APIToken"]
+__all__ = [
+    "User",
+    "Organization",
+    "OrganizationMember",
+    "APIToken",
+    "Environment",
+    "VulnerabilityManifest",
+]
