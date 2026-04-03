@@ -1,0 +1,16 @@
+{
+  "app_type": "ecommerce",
+  "entities": {"primary": "Order", "secondary": "Product", "user": "Customer"},
+  "domain_description": "An e-commerce API for managing products, orders, and discount coupons",
+  "seed_data": {
+    "users": [
+      {"id": "cust-001", "email": "alice@shop.io", "role": "customer", "password": "password123"},
+      {"id": "cust-002", "email": "bob@shop.io",   "role": "customer", "password": "password123"},
+      {"id": "admin-001","email": "admin@shop.io",  "role": "admin",    "password": "admin123"}
+    ],
+    "resources": [
+      {"id": "order-001", "owner_id": "cust-001", "total": 299.99, "status": "pending"},
+      {"id": "order-002", "owner_id": "cust-002", "total": 149.50, "status": "shipped"}
+    ]
+  }
+}

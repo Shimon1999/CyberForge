@@ -1,0 +1,16 @@
+{
+  "app_type": "healthcare",
+  "entities": {"primary": "Record", "secondary": "Prescription", "user": "Patient"},
+  "domain_description": "A healthcare API for managing patient records and prescriptions",
+  "seed_data": {
+    "users": [
+      {"id": "pat-001", "email": "alice@hospital.io", "role": "patient", "password": "password123"},
+      {"id": "pat-002", "email": "bob@hospital.io",   "role": "patient", "password": "password123"},
+      {"id": "doc-001", "email": "dr.smith@hospital.io", "role": "doctor", "password": "password123"}
+    ],
+    "resources": [
+      {"id": "rec-001", "owner_id": "pat-001", "diagnosis": "Hypertension", "insurance_id": "INS-1234"},
+      {"id": "rec-002", "owner_id": "pat-002", "diagnosis": "Diabetes",     "insurance_id": "INS-5678"}
+    ]
+  }
+}
