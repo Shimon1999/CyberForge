@@ -1,0 +1,19 @@
+{
+  "app_type": "fintech",
+  "entities": {
+    "primary": "Account",
+    "secondary": "Transaction",
+    "user": "User"
+  },
+  "domain_description": "A banking API for managing accounts and wire transfers",
+  "seed_data": {
+    "users": [
+      {"id": "user-001", "email": "alice@bank.io", "role": "customer", "password": "password123"},
+      {"id": "user-002", "email": "bob@bank.io", "role": "customer", "password": "password123"}
+    ],
+    "resources": [
+      {"id": "acct-001", "owner_id": "user-001", "balance": 50000, "currency": "USD"},
+      {"id": "acct-002", "owner_id": "user-002", "balance": 25000, "currency": "USD"}
+    ]
+  }
+}
