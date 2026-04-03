@@ -34,7 +34,7 @@ class CreateEnvironmentRequest(BaseModel):
         invalid = set(v) - VALID_VULN_TYPES
         if invalid:
             raise ValueError(f"Invalid vuln_types: {invalid}")
-        return v
+        return list(dict.fromkeys(v))
 
     @field_validator("ttl_minutes")
     @classmethod

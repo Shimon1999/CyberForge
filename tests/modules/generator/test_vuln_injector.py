@@ -38,7 +38,7 @@ def test_injection_result_line_number():
     r = results[0]
     assert r.vuln_type == "BOLA"
     assert r.file_path == "routes.py"
-    assert r.line_number > 0
+    assert r.line_number == 3
 
 
 def test_file_without_marker_is_unchanged():
