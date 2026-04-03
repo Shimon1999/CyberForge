@@ -15,7 +15,8 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
     docker_host: str = "unix:///var/run/docker.sock"
-    base_domain: str = "localhost"
+    base_domain: str = "lvh.me"
+    traefik_network: str = "traefik-public"
     deployment_mode: str = "cloud"
 
 
