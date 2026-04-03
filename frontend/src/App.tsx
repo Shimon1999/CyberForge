@@ -2,6 +2,8 @@ import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { ForgeWizardPage } from './pages/ForgeWizardPage'
+import { EnvironmentDetailPage } from './pages/EnvironmentDetailPage'
 import { ProtectedRoute } from './components/ProtectedRoute'
 
 export default function App() {
@@ -12,6 +14,12 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/dashboard" element={
           <ProtectedRoute><DashboardPage /></ProtectedRoute>
+        } />
+        <Route path="/forge" element={
+          <ProtectedRoute><ForgeWizardPage /></ProtectedRoute>
+        } />
+        <Route path="/environments/:id" element={
+          <ProtectedRoute><EnvironmentDetailPage /></ProtectedRoute>
         } />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

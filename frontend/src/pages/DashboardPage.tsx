@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
 const STATS = [
@@ -9,6 +10,7 @@ const STATS = [
 
 export function DashboardPage() {
   const { user, logout } = useAuth()
+  const navigate = useNavigate()
 
   return (
     <div
@@ -80,6 +82,7 @@ export function DashboardPage() {
           <button
             className="cf-btn cf-btn-fire"
             style={{ padding: '0.85rem 1.75rem' }}
+            onClick={() => navigate('/forge')}
           >
             + FORGE ENVIRONMENT
           </button>
