@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.agent import AgentFinding, AgentRun
 from app.models.environment import Environment
 from app.modules.agent.runner import AgentRunner
+from app.modules.reporter.service import ReporterService
 from app.shared.exceptions import NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,8 @@ class AgentService:
             run.status = "COMPLETED"
             run.completed_at = datetime.now(timezone.utc)
             await self._db.commit()
+
+            await ReporterService(self._db).generate(env_id, run_id)
 
         except Exception as exc:
             logger.exception("[agent_service] %s — run failed: %s", run_id, exc)

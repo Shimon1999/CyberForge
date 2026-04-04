@@ -200,3 +200,34 @@ async def test_llm_fallback_on_error(db: AsyncSession) -> None:
 
     # Falls back to remediation_hint from manifest
     assert report.findings[0]["remediation_diff"] == "Check ownership before returning"
+
+
+@pytest.mark.asyncio
+async def test_reporter_triggered_after_run_completes(db: AsyncSession) -> None:
+    """Verify ReporterService.generate is called after run_attack_background completes."""
+    from unittest.mock import patch
+    from app.modules.agent.service import AgentService
+
+    _, env = await _make_env(db)
+    run = await _make_run(db, env.id)
+    await db.commit()
+
+    with (
+        patch("app.modules.agent.service.AgentRunner") as mock_runner_cls,
+        patch("app.modules.agent.service.ReporterService") as mock_reporter_cls,
+    ):
+        mock_runner_cls.return_value.run = AsyncMock()
+        mock_reporter_inst = AsyncMock()
+        mock_reporter_inst.generate = AsyncMock()
+        mock_reporter_cls.return_value = mock_reporter_inst
+
+        svc = AgentService(db)
+        await svc.run_attack_background(
+            run_id=run.id,
+            env_id=env.id,
+            target_url="http://test.example.com",
+            app_type="fintech",
+            hints=[],
+        )
+
+    mock_reporter_inst.generate.assert_called_once_with(env.id, run.id)
