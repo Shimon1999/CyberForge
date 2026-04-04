@@ -206,7 +206,7 @@ export function ReportPage() {
               </div>
               <div style={{ borderLeft: '1px solid var(--cf-border)', paddingLeft: '2rem' }}>
                 <div style={{ fontSize: '0.8rem', color: 'var(--cf-text)', marginBottom: '0.25rem' }}>
-                  {report.findings.filter(f => f.status === 'CONFIRMED').length} confirmed
+                  {report.kill_chain.length} confirmed
                   {report.findings.filter(f => f.status === 'PARTIAL').length > 0 && (
                     <span style={{ color: '#d4a017', marginLeft: '0.5rem' }}>
                       + {report.findings.filter(f => f.status === 'PARTIAL').length} partial

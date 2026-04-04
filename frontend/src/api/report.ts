@@ -43,4 +43,4 @@ export interface Report {
 }
 
 export const getReport = (envId: string): Promise<Report> =>
-  client.get(`/environments/${envId}/report`)
+  client.get<Report>(`/environments/${envId}/report`)
