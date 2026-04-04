@@ -18,6 +18,7 @@ class CreateEnvironmentRequest(BaseModel):
     vuln_types: list[str]
     ttl_minutes: int
     org_id: uuid.UUID
+    traffic_simulator: bool = True
 
     @field_validator("app_type")
     @classmethod

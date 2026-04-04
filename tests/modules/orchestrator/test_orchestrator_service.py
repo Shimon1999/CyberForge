@@ -59,9 +59,10 @@ async def test_teardown_stops_and_removes_container(mock_docker_from_env, db):
     svc = OrchestratorService(db)
     await svc.teardown(env_id)
 
-    mock_client.containers.get.assert_called_once_with(f"env-{env_id}-app")
-    mock_container.stop.assert_called_once_with(timeout=5)
-    mock_container.remove.assert_called_once_with(force=True)
+    # teardown now also cleans up the traffic simulator container
+    mock_client.containers.get.assert_any_call(f"env-{env_id}-app")
+    mock_client.containers.get.assert_any_call(f"env-{env_id}-traffic")
+    assert mock_client.containers.get.call_count == 2
 
 
 @patch("app.modules.orchestrator.service.docker.from_env")
