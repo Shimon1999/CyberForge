@@ -78,7 +78,7 @@ class AgentService:
     async def run_attack_background(
         self, run_id: uuid.UUID, env_id: uuid.UUID, target_url: str, app_type: str, hints: list[str]
     ) -> None:
-        """Called as a background task. Updates run status, runs runner, triggers reporter."""
+        """Called as a background task. Runs agent, then triggers reporter."""
         run = await self._db.get(AgentRun, run_id)
         if run is None:
             return
@@ -94,9 +94,14 @@ class AgentService:
             run.completed_at = datetime.now(timezone.utc)
             await self._db.commit()
 
-            await ReporterService(self._db).generate(env_id, run_id)
-
         except Exception as exc:
             logger.exception("[agent_service] %s — run failed: %s", run_id, exc)
             run.status = "ERROR"
             await self._db.commit()
+            return
+
+        # Reporter generation is non-fatal — a failure here does not mark the run as ERROR
+        try:
+            await ReporterService(self._db).generate(env_id, run_id)
+        except Exception as exc:
+            logger.exception("[agent_service] %s — report generation failed: %s", run_id, exc)
