@@ -5,6 +5,7 @@ logging.basicConfig(level=logging.INFO)
 
 from fastapi import FastAPI
 
+from app.modules.agent.router import router as agent_router
 from app.modules.auth.router import orgs_router, router as auth_router
 from app.modules.generator.router import router as generator_router
 from app.modules.orchestrator.router import router as orchestrator_router
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(orgs_router)
     app.include_router(generator_router)
     app.include_router(orchestrator_router)
+    app.include_router(agent_router)
 
     @app.get("/health")
     async def health():
