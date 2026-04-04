@@ -37,9 +37,29 @@ class VulnerabilityManifest(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     env_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("environments.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    # Identity
+    vuln_id: Mapped[str | None] = mapped_column(String(20), nullable=True)   # e.g. VULN-001
+    owasp_id: Mapped[str | None] = mapped_column(String(20), nullable=True)  # e.g. API1:2023
+    name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    cwe_id: Mapped[str | None] = mapped_column(String(20), nullable=True)    # e.g. CWE-639
+    severity: Mapped[str | None] = mapped_column(String(20), nullable=True)  # CRITICAL|HIGH|MEDIUM|LOW
+
+    # Location
     vuln_type: Mapped[str] = mapped_column(String(50), nullable=False)
     file_path: Mapped[str] = mapped_column(String(255), nullable=False)
     line_number: Mapped[int] = mapped_column(Integer, nullable=False)
     code_snippet: Mapped[str] = mapped_column(Text, nullable=False)
+
+    # HTTP surface
+    endpoint: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+    # Exploitation
+    trigger: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_finding: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_posture_exercised: Mapped[bool | None] = mapped_column(nullable=True)
+
+    # Kept for backward compat
     description: Mapped[str] = mapped_column(Text, nullable=False)
     remediation_hint: Mapped[str] = mapped_column(Text, nullable=False)
