@@ -58,8 +58,15 @@ export default function AttackConsolePage() {
       </div>
 
       {status === 'complete' && (
-        <div className="cf-complete-banner">
-          Attack complete — {findingsCount} finding{findingsCount !== 1 ? 's' : ''} confirmed.
+        <div className="cf-complete-banner" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <span>Attack complete — {findingsCount} finding{findingsCount !== 1 ? 's' : ''} confirmed.</span>
+          <button
+            className="cf-btn cf-btn-fire"
+            style={{ padding: '0.5rem 1.25rem', fontSize: '0.6rem' }}
+            onClick={() => navigate(`/environments/${id}/report`)}
+          >
+            VIEW REPORT →
+          </button>
         </div>
       )}
 

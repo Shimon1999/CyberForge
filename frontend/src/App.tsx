@@ -4,6 +4,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ForgeWizardPage } from './pages/ForgeWizardPage'
 import { EnvironmentDetailPage } from './pages/EnvironmentDetailPage'
+import { ReportPage } from './pages/ReportPage'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import AttackConsolePage from './pages/AttackConsolePage'
 
@@ -24,6 +25,9 @@ export default function App() {
         } />
         <Route path="/environments/:id/attack" element={
           <ProtectedRoute><AttackConsolePage /></ProtectedRoute>
+        } />
+        <Route path="/environments/:id/report" element={
+          <ProtectedRoute><ReportPage /></ProtectedRoute>
         } />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
