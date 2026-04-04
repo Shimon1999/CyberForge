@@ -1,5 +1,8 @@
+import logging
 import uuid
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 from fastapi import BackgroundTasks, Depends
 from fastapi.routing import APIRouter
@@ -28,10 +31,18 @@ async def _run_pipeline(
     orch_svc: OrchestratorService,
 ) -> None:
     """Background task: generate → deploy. Owns the pipeline; neither module imports the other."""
-    await gen_svc.generate_for_env(env_id)
-    env = await gen_svc.get_env(env_id)
-    if env is not None and env.status == "COMPLETED":
-        await orch_svc.deploy(env_id)
+    try:
+        logger.info("[pipeline] %s — starting generation", env_id)
+        await gen_svc.generate_for_env(env_id)
+        env = await gen_svc.get_env(env_id)
+        logger.info("[pipeline] %s — generation done, status=%s", env_id, env.status if env else "None")
+        if env is not None and env.status == "COMPLETED":
+            logger.info("[pipeline] %s — starting deploy", env_id)
+            await orch_svc.deploy(env_id)
+            env = await gen_svc.get_env(env_id)
+            logger.info("[pipeline] %s — deploy done, status=%s", env_id, env.status if env else "None")
+    except Exception:
+        logger.exception("[pipeline] %s — unhandled exception", env_id)
 
 
 @router.post("", status_code=202, response_model=EnvironmentResponse)

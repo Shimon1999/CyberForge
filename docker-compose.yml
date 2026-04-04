@@ -31,6 +31,42 @@ services:
       timeout: 5s
       retries: 5
 
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cyberforge:cyberforge@postgres/cyberforge
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./bundles:/app/bundles"
+      - "./tmp:/app/tmp"
+    networks:
+      - platform-net
+      - traefik-public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/Dockerfile.frontend
+    ports:
+      - "5173:5173"
+    networks:
+      - platform-net
+    depends_on:
+      - backend
+
   traefik:
     image: traefik:v3.0
     command:

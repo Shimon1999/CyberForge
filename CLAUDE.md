@@ -31,7 +31,8 @@ cyberforge/
 ├── templates/                  # Vulnerable app templates
 │   ├── fintech/
 │   ├── healthcare/
-│   └── ecommerce/
+│   ├── ecommerce/
+│   └── saas/                   # Planned — see template registry below
 ├── migrations/                 # Alembic migrations
 ├── tests/                      # Pytest test suite
 ├── docker/                     # Dockerfiles for platform services
@@ -160,6 +161,16 @@ async def get_account(...):
     ...
 ```
 
+### LOCKED DESIGN PRINCIPLE: Vulnerabilities Are Structural Posture Failures
+
+**This principle cannot be overridden. It governs every template, every snippet, and every AI variation call.**
+
+Every vulnerability injected into a generated environment must look exactly like code a real developer would have written — a mistake, an oversight, a shortcut. It must NOT look like sabotage, a backdoor, or an intentional exploit. A reviewer reading the code should not be able to tell the difference between the vulnerability and normal application code without running a security scanner against it.
+
+This is the difference between CyberForge and a CTF challenge. CTF challenges plant traps. CyberForge generates posture failures — the kind of mistakes that exist in real production systems because developers prioritized speed, didn't know better, or followed a bad pattern from Stack Overflow. The vulnerability must be the natural consequence of the code, not something grafted on top of it.
+
+When writing or reviewing a vulnerability snippet, ask: "Could a competent developer have written this without realizing it was a security problem?" If the answer is no, the snippet is wrong.
+
 ### LLM Customization Contract
 `DomainCustomizer` sends all template files to the LLM and receives back a `{ "filename": "content" }` JSON map. The LLM renames entities, fields, and narrative strings only — it must NOT touch `CF_INJECT` markers, import statements, or function signatures.
 
@@ -169,6 +180,101 @@ async def get_account(...):
 ### Line Number Tracking
 `VulnInjector` returns `list[InjectionResult(vuln_type, file_path, line_number)]` after injecting. `ManifestWriter` uses these to write exact line numbers to `vulnerability_manifest`.
 
+## Template Registry
+
+### Supported App Domains
+
+| Domain | Status | Primary Entity | Secondary Entity | Auth Complexity |
+|---|---|---|---|---|
+| `fintech` | ✅ Built | Account | Transaction | Single-tenant, role: user/admin |
+| `healthcare` | ✅ Built | Record | Prescription | Single-tenant, role: patient/provider/admin |
+| `ecommerce` | ✅ Built | Order | Product | Single-tenant, role: customer/seller/admin |
+| `saas` | 🔄 Planned | Workspace | Subscription | **Multi-tenant**, role: owner/admin/member/viewer |
+
+### SaaS Domain Spec (Planned)
+
+The `saas` template models a B2B SaaS platform with multi-tenant workspace isolation. This domain is highest-priority for addition after ecommerce because it exposes the widest surface of API-level vulnerabilities in realistic form.
+
+**Endpoints:**
+- `POST/GET /workspaces` — workspace creation and listing
+- `POST /workspaces/{id}/invites` — invite users to workspace
+- `GET/PATCH /workspaces/{id}/settings` — workspace configuration
+- `GET/POST /workspaces/{id}/members` — member management
+- `GET /workspaces/{id}/subscription` — billing/plan info
+- `POST /workspaces/{id}/api-keys` — API key management
+- `POST /workspaces/{id}/webhooks` — webhook endpoint configuration
+- `GET /workspaces/{id}/usage` — usage metrics and seat counts
+- `GET /features` — feature flags per plan tier
+
+**Realistic data:** company names, plan tiers (free/starter/pro/enterprise), seat counts, usage metrics, API key hashes, webhook URLs
+
+**Auth complexity:** Multi-tenant by default. Every resource is scoped to a `workspace_id`. Role hierarchy: owner > admin > member > viewer. Role checks happen (or fail to happen) at the endpoint level.
+
+**BOLA opportunities:** Cross-tenant data access via `workspace_id` path params — the most realistic and common real-world BOLA pattern in SaaS APIs.
+
+**Business flow abuse targets:**
+- Free trial extension via repeated API calls
+- Seat limit bypass by directly POSTing members past the plan limit
+- Plan downgrade bypass — downgrading via API while retaining pro-tier feature access
+- Unlimited API key creation past plan limits
+
+**Implementation note:** The SaaS template requires updating `VulnInjector` to handle the `workspace_id` scoping pattern in BOLA snippets differently from the single-tenant patterns used in fintech/healthcare/ecommerce.
+
+## CLI
+
+CyberForge ships a CLI alongside the REST API and web UI. The CLI is a first-class interface — not a thin wrapper. It must be fully usable without the web UI running.
+
+**Entry point:** `cyberforge` (alias: `forge`)
+
+**Implementation:** Click (command framework) + Rich (terminal output formatting)
+
+**Location:** `cli/` directory, installable via `pip install -e .` or distributed as a binary.
+
+### Commands
+
+```bash
+# Generate a new environment
+cyberforge generate \
+  --domain fintech \           # fintech | healthcare | ecommerce | saas
+  --vulns BOLA,BROKEN_AUTH \   # comma-separated OWASP categories (or "all")
+  --ttl 60 \                   # minutes (30 | 60 | 120 | 240)
+  --traffic \                  # enable traffic simulator (default: true)
+  --attacker-ratio 0.3 \       # posture/attacker traffic ratio
+  --ai-variation               # enable LLM domain customization (default: true)
+
+# List running environments
+cyberforge list [--org-id <uuid>] [--status READY]
+
+# Stop and teardown an environment
+cyberforge stop <env-id>
+
+# Trigger the red team agent against a running environment
+cyberforge attack <env-id> [--hints "try SQL on the search endpoint"]
+
+# Export the exploit report for a completed environment
+cyberforge report <env-id> [--format json|pdf|text]
+
+# Export the ground truth catalog (vulnerability manifest)
+cyberforge truth <env-id>      # outputs ground_truth.json to stdout or --out <file>
+```
+
+### Auth
+
+The CLI reads credentials from:
+1. `CYBERFORGE_API_TOKEN` environment variable (preferred for CI)
+2. `~/.cyberforge/config.json` (set by `cyberforge login`)
+
+```bash
+cyberforge login               # prompts for email/password, writes token to config
+cyberforge logout              # removes stored token
+```
+
+### Design Constraints
+- CLI makes calls to the same REST API the frontend uses — no special CLI-only endpoints
+- `cyberforge truth` must never display manifest data to the agent; this constraint is API-enforced, not CLI-enforced
+- Rich output includes progress spinners for long-running operations (generate, attack)
+- All commands support `--json` flag for machine-readable output (CI integration)
+
 ## Key Design Decisions
 
 1. **Modular Monolith over Microservices** — module boundaries are clean for future extraction, but we ship faster with a single deploy unit
@@ -177,3 +283,18 @@ async def get_account(...):
 4. **Ground truth isolation enforced at network AND code level** — agent-net prevents cheating, code convention prevents accidental manifest reads
 5. **Traefik for dynamic routing** — each environment gets its own subdomain without nginx config reloads
 6. **Structured LLM output (JSON map)** — LLM returns `{ filename: content }`, not free-form text. Reliable parsing, easy to test with mocks.
+
+### LOCKED DECISION: The Agent Is Completely Black-Box
+
+**This decision cannot be changed. It is a core product guarantee.**
+
+The agent reasons entirely from HTTP responses — status codes, response bodies, headers, timing. It never sees the OWASP checklist, the vulnerability manifest, or the ground truth catalog during its attack run. It must discover vulnerabilities the same way a real attacker would: by probing the application and interpreting what comes back.
+
+An agent that "knows" what to look for is not a red team agent — it is a script. The finding only has credibility if the agent discovered it independently. The moment the agent has access to the manifest (even indirectly, via a shared table, a shared service, or a network that can reach platform-net), the simulation is worthless. Every security team that uses CyberForge needs to trust that "agent found it" means something.
+
+**Implementation constraints that must never be relaxed:**
+- `app/modules/agent/` has zero imports from `app/modules/reporter/`
+- No query to `vulnerability_manifest` anywhere in agent code, ever
+- Agent container runs in `agent-net` with no route to `platform-net`
+- OrchestratorBrain prompt contains no OWASP category names, no playbook names, no vulnerability taxonomy
+- Agent receives only: `{target_url, app_type, hints[]}` — nothing else

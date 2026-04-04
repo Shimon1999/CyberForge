@@ -5,9 +5,11 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    allowedHosts: true,
     proxy: {
-      '/auth': 'http://localhost:8000',
-      '/orgs': 'http://localhost:8000',
-    }
-  }
+      '/auth': 'http://backend:8000',
+      '/orgs': 'http://backend:8000',
+      '/environments': 'http://backend:8000',
+    },
+  },
 })

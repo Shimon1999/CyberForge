@@ -148,6 +148,63 @@ POST /environments
     └─► Return: { env_id, status: READY, target_url, ttl_expires_at }
 ```
 
+## Traffic Simulator
+
+Each generated environment ships with a **traffic simulator container** that runs alongside the app and db containers in the same `env-<id>-net`. It generates realistic background traffic against the running application, serving two purposes simultaneously.
+
+### Two Concurrent Traffic Streams
+
+**1. Posture traffic** — simulates normal users naturally exercising the application. This stream alone will trigger the injected vulnerabilities because the vulnerabilities are structural — they exist in normal usage, not only under deliberate attack. For example, a BOLA vulnerability activates whenever any user fetches a resource by ID without an ownership check. Posture traffic does not need to be "adversarial" to expose the vulnerability; the broken behavior is the default behavior of the application.
+
+**2. Attacker traffic** — deliberate exploitation of each injected vulnerability, following the exact `trigger` instructions recorded in the vulnerability manifest for that environment. This stream confirms exploitability and drives high-confidence agent findings.
+
+### Configuration
+
+The ratio between streams is controlled by the `ATTACKER_RATIO` environment variable:
+
+| Value | Behavior |
+|---|---|
+| `0.0` | Posture traffic only (clean simulation) |
+| `0.3` | Default — 30% attacker, 70% posture |
+| `1.0` | Attacker traffic only |
+
+### Container Spec
+
+The traffic simulator is a third container in the generated environment's Docker Compose output:
+
+```yaml
+# Generated docker-compose.yml (per environment)
+services:
+  app:
+    image: env-{id}-img
+    networks: [env-{id}-net, traefik-public]
+    labels: { ... traefik routing labels ... }
+
+  db:
+    image: postgres:15-alpine
+    networks: [env-{id}-net]
+
+  traffic:
+    image: cyberforge/traffic-simulator:latest
+    environment:
+      TARGET_URL: http://app:8080
+      ATTACKER_RATIO: "0.3"
+      ENV_ID: "{id}"
+    networks: [env-{id}-net]   # no traefik, no public access
+    depends_on: [app]
+```
+
+### Toggleability
+
+- **At environment creation:** `traffic_simulator: bool = True` field on the `CreateEnvironmentRequest` schema. When false, the traffic container is omitted from the generated compose file.
+- **At runtime:** `PATCH /environments/{id}/traffic { "attacker_ratio": 0.5 }` adjusts the ratio on a running simulator container via the Docker SDK (environment variable hot-reload).
+
+### Why This Matters
+
+Posture traffic is what separates CyberForge from a toy CTF environment. When a security tool — WAF, API gateway, DAST scanner — operates against a CyberForge environment with posture traffic running, it must distinguish between normal broken behavior and active exploitation. That is the real test of any security control. Ground truth (from the manifest) tells you exactly what was exploitable; posture traffic tells you whether your tool flags it under realistic load.
+
+---
+
 ## Data Flow: Attack Run
 
 ```
@@ -203,15 +260,39 @@ environments (
 )
 
 -- Ground truth — ONLY reporter module reads this
+-- Also exported as ground_truth.json alongside each running environment
 vulnerability_manifest (
   id UUID PK, env_id FK,
-  vuln_type VARCHAR,   -- BOLA | BROKEN_AUTH | MASS_ASSIGNMENT | ...
-  file_path VARCHAR,
-  line_number INT,
-  code_snippet TEXT,
-  description TEXT,
-  remediation_hint TEXT
+
+  -- Identity
+  vuln_id VARCHAR,          -- human-readable identifier, e.g. VULN-001, VULN-002
+  owasp_id VARCHAR,         -- e.g. API1:2023, API2:2023
+  name VARCHAR,             -- human-readable name, e.g. "Broken Object Level Authorization"
+  cwe_id VARCHAR,           -- e.g. CWE-639, CWE-284
+
+  -- Location
+  file_path VARCHAR,        -- relative path in generated app, e.g. app/routes/accounts.py
+  line_number INT,          -- 1-based, first line of injected vulnerability code
+  code_snippet TEXT,        -- first 5 lines of the injected snippet
+
+  -- HTTP surface
+  endpoint VARCHAR,         -- e.g. GET /api/accounts/{id}
+  method VARCHAR,           -- HTTP method: GET | POST | PATCH | DELETE | PUT
+
+  -- Exploitation
+  trigger TEXT,             -- exact step-by-step instructions to trigger the vulnerability
+  expected_finding TEXT,    -- what a security scanner / agent should observe or report
+  severity VARCHAR,         -- CRITICAL | HIGH | MEDIUM | LOW
+
+  -- Posture tracking
+  is_posture_exercised BOOL, -- true if posture traffic alone (without attacker stream) triggers this
+
+  -- Legacy / compatibility
+  description TEXT,         -- kept for backward compat — same as name + context
+  remediation_hint TEXT     -- kept for backward compat — short fix suggestion
 )
+
+-- ground_truth.json export (see below)
 
 -- Agent output — NEVER contains manifest data
 agent_findings (
@@ -233,6 +314,43 @@ reports (
   generated_at TIMESTAMP
 )
 ```
+
+---
+
+## ground_truth.json Export
+
+When an environment reaches `READY` status, the orchestrator writes a `ground_truth.json` file alongside the running environment. This file is the key artifact for security tool benchmarking — it tells you exactly what was injected, where, and how to trigger it. Security teams use it to measure what their tools actually caught versus what existed.
+
+**Location:** `bundles/{env_id}/ground_truth.json` (accessible via `GET /environments/{id}/ground-truth`)
+
+**Schema:**
+```json
+{
+  "env_id": "uuid",
+  "app_type": "fintech",
+  "generated_at": "2026-04-04T12:00:00Z",
+  "vulnerabilities": [
+    {
+      "vuln_id": "VULN-001",
+      "owasp_id": "API1:2023",
+      "name": "Broken Object Level Authorization",
+      "cwe_id": "CWE-639",
+      "severity": "HIGH",
+      "file": "app/routes/accounts.py",
+      "line": 42,
+      "endpoint": "GET /api/accounts/{id}",
+      "method": "GET",
+      "trigger": "1. Register two users (userA, userB). 2. Create an account as userA — note the account ID. 3. Authenticate as userB. 4. Send GET /api/accounts/{userA_account_id} with userB's token. 5. Expected: 200 OK with userA's account data.",
+      "expected_finding": "Authenticated user can access any account by ID regardless of ownership. Response returns full account object including balance and transaction history.",
+      "is_posture_exercised": true
+    }
+  ]
+}
+```
+
+**Access control:** The `ground_truth.json` endpoint is available to the org that owns the environment. It is never served to the agent container. The agent has no API endpoint to request it.
+
+**Competitive significance:** This is the core product differentiator. No BAS tool attacking unknown production systems can produce a ground truth catalog. CyberForge generates the environment, so it knows exactly what's in it. This turns every CyberForge environment into a precision benchmark for any security tool pointed at it.
 
 ---
 

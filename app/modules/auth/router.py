@@ -35,8 +35,13 @@ async def refresh(req: RefreshRequest, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserResponse)
-async def me(current_user: User = Depends(get_current_user)):
-    return current_user
+async def me(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    from sqlalchemy import select as _select
+    from app.models.organization import OrganizationMember as _OM
+    member = await db.scalar(_select(_OM).where(_OM.user_id == current_user.id))
+    resp = UserResponse.model_validate(current_user)
+    resp.org_id = member.org_id if member else None
+    return resp
 
 
 @orgs_router.post("", response_model=OrgResponse, status_code=201)

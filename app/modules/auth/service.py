@@ -57,13 +57,24 @@ class AuthService:
 
         user = User(email=req.email, hashed_password=_hash_password(req.password))
         self.db.add(user)
+        await self.db.flush()
+
+        slug = req.email.split("@")[0].lower().replace(".", "-")[:50]
+        org = Organization(name=req.email.split("@")[0], slug=f"{slug}-{user.id.hex[:6]}")
+        self.db.add(org)
+        await self.db.flush()
+
+        member = OrganizationMember(user_id=user.id, org_id=org.id, role="owner")
+        self.db.add(member)
         try:
             await self.db.commit()
         except IntegrityError:
             await self.db.rollback()
             raise ConflictError("Email already registered")
         await self.db.refresh(user)
-        return UserResponse.model_validate(user)
+        resp = UserResponse.model_validate(user)
+        resp.org_id = org.id
+        return resp
 
     async def login(self, req: LoginRequest) -> TokenResponse:
         user = await self.db.scalar(select(User).where(User.email == req.email))

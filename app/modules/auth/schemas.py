@@ -27,6 +27,7 @@ class RefreshRequest(BaseModel):
 class UserResponse(BaseModel):
     id: uuid.UUID
     email: str
+    org_id: uuid.UUID | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
