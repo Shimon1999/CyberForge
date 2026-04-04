@@ -15,24 +15,35 @@ from app.modules.generator.schemas import (
     EnvironmentResponse,
 )
 from app.modules.generator.service import GeneratorService
+from app.modules.orchestrator.service import OrchestratorService
 from app.shared.deps import get_current_user
 from app.shared.exceptions import NotFoundError
 
 router = APIRouter(prefix="/environments", tags=["environments"])
 
 
-def _svc(db: AsyncSession = Depends(get_db)) -> GeneratorService:
-    return GeneratorService(db=db, templates_dir=Path("templates"))
+async def _run_pipeline(
+    env_id: uuid.UUID,
+    gen_svc: GeneratorService,
+    orch_svc: OrchestratorService,
+) -> None:
+    """Background task: generate → deploy. Owns the pipeline; neither module imports the other."""
+    await gen_svc.generate_for_env(env_id)
+    env = await gen_svc.get_env(env_id)
+    if env is not None and env.status == "COMPLETED":
+        await orch_svc.deploy(env_id)
 
 
 @router.post("", status_code=202, response_model=EnvironmentResponse)
 async def create_environment(
     body: CreateEnvironmentRequest,
     background_tasks: BackgroundTasks,
-    svc: GeneratorService = Depends(_svc),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Environment:
+    gen_svc = GeneratorService(db=db, templates_dir=Path("templates"))
+    orch_svc = OrchestratorService(db=db)
+
     env = Environment(
         org_id=body.org_id,
         created_by=current_user.id,
@@ -45,15 +56,7 @@ async def create_environment(
     await db.commit()
     await db.refresh(env)
 
-    background_tasks.add_task(
-        svc.generate,
-        app_type=body.app_type,
-        vuln_types=body.vuln_types,
-        ttl_minutes=body.ttl_minutes,
-        org_id=body.org_id,
-        user_id=current_user.id,
-    )
-
+    background_tasks.add_task(_run_pipeline, env.id, gen_svc, orch_svc)
     return env
 
 
@@ -62,7 +65,7 @@ async def get_environment(
     env_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Environment:
     env = await db.get(Environment, env_id)
     if env is None:
         raise NotFoundError("Environment not found")
@@ -77,7 +80,7 @@ async def list_environments(
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> EnvironmentListResponse:
     q = select(Environment).where(Environment.org_id == org_id)
     if status:
         q = q.where(Environment.status == status)
