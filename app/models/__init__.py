@@ -1,3 +1,4 @@
+from app.models.agent import AgentFinding, AgentRun, AgentStep
 from app.models.environment import Environment, VulnerabilityManifest
 from app.models.organization import APIToken, Organization, OrganizationMember
 from app.models.user import User
@@ -9,4 +10,7 @@ __all__ = [
     "APIToken",
     "Environment",
     "VulnerabilityManifest",
+    "AgentRun",
+    "AgentStep",
+    "AgentFinding",
 ]

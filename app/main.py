@@ -1,4 +1,7 @@
+import logging
 from contextlib import asynccontextmanager
+
+logging.basicConfig(level=logging.INFO)
 
 from fastapi import FastAPI
 
@@ -7,6 +10,8 @@ from app.modules.generator.router import router as generator_router
 from app.modules.orchestrator.router import router as orchestrator_router
 from app.modules.orchestrator.worker import start_ttl_worker
 from app.shared.exceptions import AppError, app_error_handler
+
+import app.models.agent  # noqa: F401 — registers ORM models with Base.metadata
 
 
 @asynccontextmanager
