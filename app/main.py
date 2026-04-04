@@ -10,9 +10,11 @@ from app.modules.auth.router import orgs_router, router as auth_router
 from app.modules.generator.router import router as generator_router
 from app.modules.orchestrator.router import router as orchestrator_router
 from app.modules.orchestrator.worker import start_ttl_worker
+from app.modules.reporter.router import router as reporter_router
 from app.shared.exceptions import AppError, app_error_handler
 
 import app.models.agent  # noqa: F401 — registers ORM models with Base.metadata
+import app.models.report  # noqa: F401
 
 
 @asynccontextmanager
@@ -31,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(generator_router)
     app.include_router(orchestrator_router)
     app.include_router(agent_router)
+    app.include_router(reporter_router)
 
     @app.get("/health")
     async def health():
