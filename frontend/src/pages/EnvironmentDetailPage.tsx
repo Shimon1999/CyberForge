@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { environmentsApi, type Environment } from '../api/environments'
+import { startAttack } from '../api/agent'
 
 const STATUS_STEPS = ['GENERATING', 'BUILDING', 'STARTING', 'READY']
 
@@ -94,7 +95,11 @@ export function EnvironmentDetailPage() {
               <div style={{ fontSize: '0.85rem', color: 'var(--cf-ice)', fontFamily: 'IBM Plex Mono, monospace' }}>{env.target_url ?? 'Pending...'}</div>
             </div>
             <div style={{ display: 'flex', gap: '1rem' }}>
-              <button className="cf-btn cf-btn-fire" style={{ padding: '0.85rem 2rem', flex: 1 }}>
+              <button
+                className="cf-btn cf-btn-fire"
+                style={{ padding: '0.85rem 2rem', flex: 1 }}
+                onClick={() => startAttack(env.id).then(() => navigate(`/environments/${env.id}/attack`))}
+              >
                 LAUNCH ATTACK →
               </button>
               {env.postman_collection && (

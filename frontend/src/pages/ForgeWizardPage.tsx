@@ -60,7 +60,7 @@ export function ForgeWizardPage() {
         app_type: appType,
         vuln_types: [...selectedVulns],
         ttl_minutes: ttl,
-        org_id: (user as unknown as Record<string, unknown>)?.org_id as string ?? '',
+        org_id: user?.org_id ?? '',
       })
       navigate(`/environments/${env.id}`)
     } catch {

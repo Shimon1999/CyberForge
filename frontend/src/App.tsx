@@ -5,6 +5,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { ForgeWizardPage } from './pages/ForgeWizardPage'
 import { EnvironmentDetailPage } from './pages/EnvironmentDetailPage'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import AttackConsolePage from './pages/AttackConsolePage'
 
 export default function App() {
   return (
@@ -20,6 +21,9 @@ export default function App() {
         } />
         <Route path="/environments/:id" element={
           <ProtectedRoute><EnvironmentDetailPage /></ProtectedRoute>
+        } />
+        <Route path="/environments/:id/attack" element={
+          <ProtectedRoute><AttackConsolePage /></ProtectedRoute>
         } />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
