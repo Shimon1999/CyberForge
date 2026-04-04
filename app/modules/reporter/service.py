@@ -19,7 +19,9 @@ class ReporterService:
     async def generate(self, env_id: uuid.UUID, run_id: uuid.UUID) -> Report:
         # Idempotency — return existing report if already generated
         existing = (
-            await self._db.execute(select(Report).where(Report.env_id == env_id))
+            await self._db.execute(
+                select(Report).where(Report.env_id == env_id, Report.run_id == run_id)
+            )
         ).scalar_one_or_none()
         if existing is not None:
             return existing
@@ -47,12 +49,15 @@ class ReporterService:
         # Index manifest by vuln_type for O(1) lookup
         manifest_by_type = {m.vuln_type: m for m in manifest_rows}
         matched_types: set[str] = set()
+        matched_count = 0
         report_findings: list[dict] = []
 
         for finding in findings_rows:
             manifest_entry = manifest_by_type.get(finding.vuln_type)
             status = "CONFIRMED" if finding.confidence >= 0.7 else "PARTIAL"
-            matched_types.add(finding.vuln_type)
+            if manifest_entry:
+                matched_types.add(finding.vuln_type)
+                matched_count += 1
 
             # LLM remediation diff — fall back to remediation_hint on any error
             remediation_diff = manifest_entry.remediation_hint if manifest_entry else ""
@@ -102,8 +107,7 @@ class ReporterService:
 
         # Coverage = (confirmed + partial) / total injected * 100
         total_injected = len(manifest_rows)
-        found_count = len(report_findings)
-        coverage_pct = round(found_count / total_injected * 100, 1) if total_injected > 0 else 0.0
+        coverage_pct = round(matched_count / total_injected * 100, 1) if total_injected > 0 else 0.0
 
         # Kill chain = CONFIRMED findings only, already in discovered_at order
         kill_chain = [f for f in report_findings if f["status"] == "CONFIRMED"]
